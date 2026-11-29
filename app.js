@@ -599,6 +599,54 @@ if (document.getElementById('hotelResults')) {
   }
   const hotelSortEl = document.getElementById('hotelSortFilter');
   if (hotelSortEl) hotelSortEl.addEventListener('change', renderHotels);
+async function loadHotels() {
+    const city = (cityInput ? cityInput.value.trim() : '') || resolvedCity;
+    const checkin = (checkinInput && checkinInput.value) ? checkinInput.value : date;
+    const checkout = (checkoutInput && checkoutInput.value) ? checkoutInput.value : outDateStr;
+    const guests = guestSelect ? guestSelect.value : '2';
+    const nights = getNightsCount(checkin, checkout);
 
-  loadHotels();
+    const headerEl = document.getElementById('hotelHeader');
+    if (headerEl) {
+      headerEl.innerText = `Hotels in ${city} (${nights} night${nights > 1 ? 's' : ''})`;
+    }
+
+    const container = document.getElementById('hotelResults');
+
+    if (!USE_LIVE_API) {
+      rawHotels = getDemoHotels(city, checkin, checkout, guests);
+    } else {
+      container.innerHTML = `<div class="result-card">Querying live rates for ${city} (${checkin} → ${checkout})...</div>`;
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`
+        );
+        const data = await res.json();
+
+        if (!res.ok || !Array.isArray(data)) {
+          rawHotels = [];
+          container.innerHTML = `<div class="result-card">Live hotel lookup failed: ${data?.error || `HTTP ${res.status}`}</div>`;
+          return;
+        }
+        rawHotels = data;
+      } catch (err) {
+        rawHotels = [];
+        container.innerHTML = `<div class="result-card">Could not reach backend at ${API_BASE} (${err.message}). Check that server.py is running.</div>`;
+        return;
+      }
+    }
+
+    const providers = [...new Set(rawHotels.map(h => h.provider).filter(Boolean))];
+    const provContainer = document.getElementById('hotelProviderCheckboxes');
+    if (provContainer) {
+      provContainer.innerHTML = providers.map(p => `
+        <label class="check-row">
+          <input type="checkbox" class="hotel-prov-cb" value="${p}" checked>
+          ${p}
+        </label>
+      `).join('');
+    }
+
+    renderHotels();
+  }
 }
