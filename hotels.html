@@ -17,9 +17,103 @@
   </nav>
 
   <div class="container">
-    <h2 id="hotelHeader" style="margin-bottom: 1rem;">Best Hotel Deals</h2>
-    <div id="hotelResults"></div>
+    <!-- Quick Hotel Search Bar -->
+    <div class="search-panel" style="padding: 1rem 1.5rem; margin-bottom: 1.5rem;">
+      <form id="hotelQuickForm" class="form-grid">
+        <div>
+          <label>Destination City / Code</label>
+          <input type="text" id="hotelCity" list="airportList" required>
+        </div>
+        <div>
+          <label>Check-in</label>
+          <input type="date" id="checkinDate" required>
+        </div>
+        <div>
+          <label>Check-out</label>
+          <input type="date" id="checkoutDate" required>
+        </div>
+        <div>
+          <label>Guests</label>
+          <select id="guestCount">
+            <option value="1">1 Adult</option>
+            <option value="2" selected>2 Adults</option>
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="btn-primary">Update Hotels</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="results-layout">
+      <!-- Hotel Filters Sidebar -->
+      <aside class="sidebar">
+        <div class="filter-section">
+          <div class="filter-title">Booking Flexibility</div>
+          <label class="check-row">
+            <input type="checkbox" id="freeCancelToggle">
+            Free Cancellation Only
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="breakfastToggle">
+            Breakfast Included
+          </label>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-title">Minimum Guest Rating</div>
+          <label class="check-row">
+            <input type="radio" name="ratingFilter" value="0" checked>
+            Any Rating
+          </label>
+          <label class="check-row">
+            <input type="radio" name="ratingFilter" value="8.0">
+            8.0+ Very Good
+          </label>
+          <label class="check-row">
+            <input type="radio" name="ratingFilter" value="8.8">
+            8.8+ Fabulous
+          </label>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-title">Booking Platforms</div>
+          <div id="hotelProviderCheckboxes"></div>
+        </div>
+      </aside>
+
+      <!-- Hotel Results Feed -->
+      <main>
+        <div class="top-bar">
+          <div>
+            <strong id="hotelHeader">Hotels</strong>
+            <span id="hotelCount" style="color:var(--muted); font-size:0.9rem; margin-left:8px;"></span>
+          </div>
+          <div>
+            <label style="display:inline; margin-right:6px;">Sort by:</label>
+            <select id="hotelSortFilter" style="width:auto; padding:0.4rem;">
+              <option value="price">Lowest Price First</option>
+              <option value="rating">Highest Guest Rating</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="hotelResults"></div>
+      </main>
+    </div>
   </div>
+
+  <datalist id="airportList">
+    <option value="Tokyo">Tokyo, Japan</option>
+    <option value="Kyoto">Kyoto, Japan</option>
+    <option value="Osaka">Osaka, Japan</option>
+    <option value="Vienna">Vienna, Austria</option>
+    <option value="Prague">Prague, Czech Republic</option>
+    <option value="Rome">Rome, Italy</option>
+    <option value="Naples">Naples, Italy</option>
+    <option value="London">London, UK</option>
+    <option value="New York">New York, USA</option>
+  </datalist>
 
   <script src="app.js"></script>
 </body>
