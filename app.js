@@ -546,4 +546,48 @@ if (document.getElementById('hotelResults')) {
   if (hotelSortEl) hotelSortEl.addEventListener('change', renderHotels);
 
   loadHotels();
+window._currentHotels = [];
+
+async function fetchExactHotel(hotelIndex, btnEl) {
+  const hotel = window._currentHotels[hotelIndex];
+  if (!hotel) return;
+
+  if (!USE_LIVE_API || !hotel.property_token) {
+    window.open(hotel.url, "_blank", "noopener");
+    return;
+  }
+
+  const originalText = btnEl.innerText;
+  btnEl.innerText = "Loading room offer...";
+  btnEl.disabled = true;
+
+  try {
+    const query = new URLSearchParams({
+      property_token: hotel.property_token,
+      checkin: document.getElementById('checkinDate')?.value || date,
+      checkout: document.getElementById('checkoutDate')?.value || '',
+      adults: document.getElementById('guestCount')?.value || '2'
+    });
+
+    const res = await fetch(`${API_BASE}/api/hotel-offers?${query.toString()}`);
+    const data = await res.json();
+
+    if (data.offers && data.offers.length > 0) {
+      const best = data.offers[0];
+      if (best.price) {
+        const priceEl = document.getElementById(`hotel-price-${hotelIndex}`);
+        if (priceEl) priceEl.innerHTML = `$${best.price} <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">/ night</span>`;
+      }
+      window.open(best.url, "_blank", "noopener");
+    } else if (data.property_link) {
+      window.open(data.property_link, "_blank", "noopener");
+    } else {
+      window.open(hotel.url, "_blank", "noopener");
+    }
+  } catch (err) {
+    if (hotel.url) window.open(hotel.url, "_blank", "noopener");
+  } finally {
+    btnEl.innerText = originalText;
+    btnEl.disabled = false;
+  }
 }
