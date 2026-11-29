@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flight Results | SkyBound</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <strong>SkyBound Aggregator</strong>
+    <div>
+      <a href="index.html">Search</a>
+      <a href="flights.html" class="active">Flights</a>
+      <a href="hotels.html">Hotels</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="filters-bar">
+      <div class="toggle-group">
+        <input type="checkbox" id="baggageToggle" style="width:auto;">
+        <label for="baggageToggle" style="margin:0;">Include 23kg Checked Luggage</label>
+      </div>
+      <div>
+        <label style="display:inline; margin-right:6px;">Stops:</label>
+        <select id="stopsFilter" style="width:auto;">
+          <option value="all">Any Stops</option>
+          <option value="0">Direct Only</option>
+          <option value="1">Up to 1 Connection</option>
+        </select>
+      </div>
+      <div>
+        <label style="display:inline; margin-right:6px;">Sort:</label>
+        <select id="sortFilter" style="width:auto;">
+          <option value="price">Cheapest First</option>
+          <option value="duration">Fastest First</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="flightResults"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
