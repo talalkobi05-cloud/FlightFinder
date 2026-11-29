@@ -501,7 +501,9 @@ if (document.getElementById('hotelResults')) {
       return;
     }
 
-    container.innerHTML = list.map(h => {
+   window._currentHotels = list;
+
+    container.innerHTML = list.map((h, idx) => {
       const totalStay = h.pricePerNight * nights;
       const modeTag = USE_LIVE_API ? "Live Verified Rate" : "Demo Estimate";
       return `
@@ -516,9 +518,11 @@ if (document.getElementById('hotelResults')) {
             </div>
           </div>
           <div class="price-box">
-            <div class="price">$${h.pricePerNight} <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">/ night</span></div>
+            <div class="price" id="hotel-price-${idx}">$${h.pricePerNight} <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">/ night</span></div>
             <div class="price-sub">$${totalStay} total for ${nights} night${nights > 1 ? 's' : ''}</div>
-            <a href="${h.url}" target="_blank" rel="noopener" class="deal-btn">Book on ${h.provider} ↗</a>
+            <button type="button" onclick="fetchExactHotel(${idx}, this)" class="deal-btn" style="border:none; cursor:pointer;">
+              Book Specific Hotel ↗
+            </button>
           </div>
         </div>
       `;
