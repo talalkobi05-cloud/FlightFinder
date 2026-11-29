@@ -18,7 +18,7 @@
 
   <div class="container">
     <h1>Find the Lowest Flight & Hotel Deals</h1>
-    <p style="color: var(--muted); margin-bottom: 1.5rem;">Compare carriers, toggle checked luggage fees, inspect layovers, and book directly on provider sites.</p>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">Compare carriers, check cabin trolley vs. backpack rules, inspect layovers, and book directly on provider sites.</p>
 
     <div class="search-panel">
       <form id="hubSearchForm" class="form-grid">
@@ -30,12 +30,12 @@
           </select>
         </div>
         <div>
-          <label>Origin (IATA)</label>
-          <input type="text" id="origin" value="TLV" placeholder="e.g. TLV, LHR" required>
+          <label>Origin (Type city or code)</label>
+          <input type="text" id="origin" list="airportList" value="TLV" placeholder="e.g. TLV or Tel Aviv" required>
         </div>
         <div>
-          <label>Destination (IATA or City)</label>
-          <input type="text" id="destination" value="TYO" placeholder="e.g. TYO, VIE" required>
+          <label>Destination (Type city or code)</label>
+          <input type="text" id="destination" list="airportList" value="TYO" placeholder="e.g. TYO or Tokyo" required>
         </div>
         <div>
           <label>Departure / Check-in</label>
@@ -44,8 +44,8 @@
         <div>
           <label>Checked Luggage</label>
           <select id="baggage">
-            <option value="no">Carry-on Only (Cheapest)</option>
-            <option value="yes">With Checked Bag (+23kg)</option>
+            <option value="no">No Checked Bag (Cheapest)</option>
+            <option value="yes">With 23kg Checked Bag</option>
           </select>
         </div>
         <div>
@@ -53,20 +53,52 @@
         </div>
       </form>
     </div>
+
+    <!-- Native HTML5 Autofill List -->
+    <datalist id="airportList">
+      <option value="TLV">Tel Aviv (Ben Gurion, Israel)</option>
+      <option value="TYO">Tokyo (All Airports - NRT/HND, Japan)</option>
+      <option value="NRT">Tokyo Narita (Japan)</option>
+      <option value="HND">Tokyo Haneda (Japan)</option>
+      <option value="KIX">Osaka Kansai (Japan)</option>
+      <option value="CTS">Sapporo New Chitose (Japan)</option>
+      <option value="LHR">London Heathrow (UK)</option>
+      <option value="LTN">London Luton (UK)</option>
+      <option value="CDG">Paris Charles de Gaulle (France)</option>
+      <option value="FCO">Rome Fiumicino (Italy)</option>
+      <option value="NAP">Naples International (Italy)</option>
+      <option value="VIE">Vienna International (Austria)</option>
+      <option value="PRG">Prague Václav Havel (Czech Republic)</option>
+      <option value="BUD">Budapest Ferenc Liszt (Hungary)</option>
+      <option value="ATH">Athens International (Greece)</option>
+      <option value="LCA">Larnaca (Cyprus)</option>
+      <option value="DXB">Dubai International (UAE)</option>
+      <option value="AUH">Abu Dhabi Zayed (UAE)</option>
+      <option value="JFK">New York John F. Kennedy (USA)</option>
+      <option value="EWR">New York Newark (USA)</option>
+      <option value="BKK">Bangkok Suvarnabhumi (Thailand)</option>
+      <option value="MNL">Manila Ninoy Aquino (Philippines)</option>
+      <option value="ICN">Seoul Incheon (South Korea)</option>
+    </datalist>
   </div>
 
   <script>
-    // Set default date to 30 days from today
     const d = new Date();
     d.setDate(d.getDate() + 30);
     document.getElementById('departDate').value = d.toISOString().split('T')[0];
+
+    // Extract clean 3-letter IATA code even if user types extra text
+    function extractCode(val) {
+      const clean = val.trim().toUpperCase();
+      return clean.slice(0, 3);
+    }
 
     document.getElementById('hubSearchForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const type = document.getElementById('searchType').value;
       const params = new URLSearchParams({
-        from: document.getElementById('origin').value.toUpperCase(),
-        to: document.getElementById('destination').value.toUpperCase(),
+        from: extractCode(document.getElementById('origin').value),
+        to: extractCode(document.getElementById('destination').value),
         date: document.getElementById('departDate').value,
         bag: document.getElementById('baggage').value
       });
