@@ -185,7 +185,7 @@ async function fetchExactBooking(flightIndex, btnEl) {
   if (!flight) return;
 
   if (!USE_LIVE_API || (!flight.booking_token && (!flight.legs || flight.legs.length === 0))) {
-    window.open(flight.bookingUrl, "_blank", "noopener");
+    if (flight.bookingUrl) window.open(flight.bookingUrl, "_blank", "noopener");
     return;
   }
 
@@ -352,6 +352,54 @@ if (document.getElementById('flightResults')) {
 // ==========================================
 // HOTELS PAGE LOGIC
 // ==========================================
+window._currentHotels = [];
+
+async function fetchExactHotel(hotelIndex, btnEl) {
+  const hotel = window._currentHotels[hotelIndex];
+  if (!hotel) return;
+
+  if (!USE_LIVE_API || !hotel.property_token) {
+    if (hotel.url) window.open(hotel.url, "_blank", "noopener");
+    return;
+  }
+
+  const originalText = btnEl.innerText;
+  btnEl.innerText = "Loading room offer...";
+  btnEl.disabled = true;
+
+  try {
+    const query = new URLSearchParams({
+      property_token: hotel.property_token,
+      checkin: document.getElementById('checkinDate')?.value || date,
+      checkout: document.getElementById('checkoutDate')?.value || '',
+      adults: document.getElementById('guestCount')?.value || '2'
+    });
+
+    const res = await fetch(`${API_BASE}/api/hotel-offers?${query.toString()}`);
+    const data = await res.json();
+
+    if (data.offers && data.offers.length > 0) {
+      const best = data.offers[0];
+      if (best.price) {
+        const priceEl = document.getElementById(`hotel-price-${hotelIndex}`);
+        if (priceEl) {
+          priceEl.innerHTML = `$${best.price} <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">/ night</span>`;
+        }
+      }
+      window.open(best.url, "_blank", "noopener");
+    } else if (data.property_link) {
+      window.open(data.property_link, "_blank", "noopener");
+    } else if (hotel.url) {
+      window.open(hotel.url, "_blank", "noopener");
+    }
+  } catch (err) {
+    if (hotel.url) window.open(hotel.url, "_blank", "noopener");
+  } finally {
+    btnEl.innerText = originalText;
+    btnEl.disabled = false;
+  }
+}
+
 if (document.getElementById('hotelResults')) {
   const resolvedCity = CITY_MAP[dest] || dest;
   const defaultOut = new Date(date);
@@ -384,6 +432,7 @@ if (document.getElementById('hotelResults')) {
         freeCancel: true,
         breakfast: false,
         provider: "Booking.com",
+        property_token: "",
         url: `https://www.booking.com/searchresults.html?ss=${q}&checkin=${checkin}&checkout=${checkout}&group_adults=${guests}`
       },
       {
@@ -395,6 +444,7 @@ if (document.getElementById('hotelResults')) {
         freeCancel: true,
         breakfast: true,
         provider: "Trip.com",
+        property_token: "",
         url: `https://www.trip.com/hotels/list?cityName=${q}&checkin=${checkin}&checkout=${checkout}&adult=${guests}`
       },
       {
@@ -406,6 +456,7 @@ if (document.getElementById('hotelResults')) {
         freeCancel: false,
         breakfast: false,
         provider: "Agoda.com",
+        property_token: "",
         url: `https://www.agoda.com/search?city=${q}&checkIn=${checkin}&checkOut=${checkout}&adults=${guests}`
       },
       {
@@ -417,6 +468,7 @@ if (document.getElementById('hotelResults')) {
         freeCancel: true,
         breakfast: true,
         provider: "Hotels.com",
+        property_token: "",
         url: `https://www.hotels.com/Hotel-Search?destination=${q}&startDate=${checkin}&endDate=${checkout}&adults=${guests}`
       }
     ];
@@ -426,8 +478,8 @@ if (document.getElementById('hotelResults')) {
 
   async function loadHotels() {
     const city = (cityInput ? cityInput.value.trim() : '') || resolvedCity;
-    const checkin = checkinInput ? checkinInput.value : date;
-    const checkout = checkoutInput ? checkoutInput.value : outDateStr;
+    const checkin = (checkinInput && checkinInput.value) ? checkinInput.value : date;
+    const checkout = (checkoutInput && checkoutInput.value) ? checkoutInput.value : outDateStr;
     const guests = guestSelect ? guestSelect.value : '2';
     const nights = getNightsCount(checkin, checkout);
 
@@ -437,7 +489,7 @@ if (document.getElementById('hotelResults')) {
     }
 
     if (USE_LIVE_API) {
-      document.getElementById('hotelResults').innerHTML = `<div class="result-card">Searching live hotel rates across Booking.com, Trip.com & Agoda...</div>`;
+      document.getElementById('hotelResults').innerHTML = `<div class="result-card">Searching live hotel rates...</div>`;
       try {
         const res = await fetch(`${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`);
         const data = await res.json();
@@ -464,10 +516,10 @@ if (document.getElementById('hotelResults')) {
   }
 
   function renderHotels() {
-    const nights = getNightsCount(
-      checkinInput ? checkinInput.value : date,
-      checkoutInput ? checkoutInput.value : outDateStr
-    );
+    const checkinVal = (checkinInput && checkinInput.value) ? checkinInput.value : date;
+    const checkoutVal = (checkoutInput && checkoutInput.value) ? checkoutInput.value : outDateStr;
+    const nights = getNightsCount(checkinVal, checkoutVal);
+
     const cancelEl = document.getElementById('freeCancelToggle');
     const breakfastEl = document.getElementById('breakfastToggle');
     const ratingEl = document.querySelector('input[name="ratingFilter"]:checked');
@@ -491,6 +543,7 @@ if (document.getElementById('hotelResults')) {
     });
 
     list.sort((a, b) => sortBy === 'price' ? a.pricePerNight - b.pricePerNight : b.rating - a.rating);
+    window._currentHotels = list;
 
     const countEl = document.getElementById('hotelCount');
     if (countEl) countEl.innerText = `(${list.length} properties)`;
@@ -500,8 +553,6 @@ if (document.getElementById('hotelResults')) {
       container.innerHTML = `<div class="result-card">No hotels match your current filters.</div>`;
       return;
     }
-
-   window._currentHotels = list;
 
     container.innerHTML = list.map((h, idx) => {
       const totalStay = h.pricePerNight * nights;
@@ -550,48 +601,4 @@ if (document.getElementById('hotelResults')) {
   if (hotelSortEl) hotelSortEl.addEventListener('change', renderHotels);
 
   loadHotels();
-window._currentHotels = [];
-
-async function fetchExactHotel(hotelIndex, btnEl) {
-  const hotel = window._currentHotels[hotelIndex];
-  if (!hotel) return;
-
-  if (!USE_LIVE_API || !hotel.property_token) {
-    window.open(hotel.url, "_blank", "noopener");
-    return;
-  }
-
-  const originalText = btnEl.innerText;
-  btnEl.innerText = "Loading room offer...";
-  btnEl.disabled = true;
-
-  try {
-    const query = new URLSearchParams({
-      property_token: hotel.property_token,
-      checkin: document.getElementById('checkinDate')?.value || date,
-      checkout: document.getElementById('checkoutDate')?.value || '',
-      adults: document.getElementById('guestCount')?.value || '2'
-    });
-
-    const res = await fetch(`${API_BASE}/api/hotel-offers?${query.toString()}`);
-    const data = await res.json();
-
-    if (data.offers && data.offers.length > 0) {
-      const best = data.offers[0];
-      if (best.price) {
-        const priceEl = document.getElementById(`hotel-price-${hotelIndex}`);
-        if (priceEl) priceEl.innerHTML = `$${best.price} <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">/ night</span>`;
-      }
-      window.open(best.url, "_blank", "noopener");
-    } else if (data.property_link) {
-      window.open(data.property_link, "_blank", "noopener");
-    } else {
-      window.open(hotel.url, "_blank", "noopener");
-    }
-  } catch (err) {
-    if (hotel.url) window.open(hotel.url, "_blank", "noopener");
-  } finally {
-    btnEl.innerText = originalText;
-    btnEl.disabled = false;
-  }
 }
