@@ -1,13 +1,22 @@
-const USE_LIVE_API = false;
+const USE_LIVE_API = true; // Set to false to use offline demo data without spending API credits
 const API_BASE = "http://127.0.0.1:5000";
 
 const params = new URLSearchParams(window.location.search);
-const origin = params.get('from') || 'TLV';
-const dest = params.get('to') || 'TYO';
+const origin = (params.get('from') || 'TLV').toUpperCase();
+const dest = (params.get('to') || 'TYO').toUpperCase();
 const date = params.get('date') || '2026-12-20';
 const initialBag = params.get('bag') === 'yes';
 
-// Slide-out Drawer Controls (Shared across Flights & Hotels)
+// Map IATA codes to readable city names for hotel searches
+const CITY_MAP = {
+  TLV: "Tel Aviv", TYO: "Tokyo", NRT: "Tokyo", HND: "Tokyo",
+  KIX: "Osaka", CTS: "Sapporo", VIE: "Vienna", PRG: "Prague",
+  FCO: "Rome", NAP: "Naples", LHR: "London", LTN: "London",
+  CDG: "Paris", JFK: "New York", DXB: "Dubai", AUH: "Abu Dhabi",
+  BKK: "Bangkok", MNL: "Manila", ICN: "Seoul"
+};
+
+// Shared slide-out drawer helper (changes apply only when Apply Filters or Reset is clicked)
 function setupDrawer(onApply, onReset) {
   const drawer = document.getElementById('filterDrawer');
   const backdrop = document.getElementById('drawerBackdrop');
@@ -20,37 +29,34 @@ function setupDrawer(onApply, onReset) {
 
   const openDrawer = () => {
     drawer.classList.add('open');
-    backdrop.classList.add('open');
+    if (backdrop) backdrop.classList.add('open');
   };
   const closeDrawer = () => {
     drawer.classList.remove('open');
-    backdrop.classList.remove('open');
+    if (backdrop) backdrop.classList.remove('open');
   };
 
   openBtn.addEventListener('click', openDrawer);
-  closeBtn.addEventListener('click', closeDrawer);
-  backdrop.addEventListener('click', closeDrawer);
+  if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+  if (backdrop) backdrop.addEventListener('click', closeDrawer);
 
-  applyBtn.addEventListener('click', () => {
-    onApply();
-    closeDrawer();
-  });
+  if (applyBtn) {
+    applyBtn.addEventListener('click', () => {
+      onApply();
+      closeDrawer();
+    });
+  }
 
-  resetBtn.addEventListener('click', () => {
-    onReset();
-    onApply();
-    closeDrawer();
-  });
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      onReset();
+      onApply();
+      closeDrawer();
+    });
+  }
 }
 
-const CITY_MAP = {
-  TLV: "Tel Aviv", TYO: "Tokyo", NRT: "Tokyo", HND: "Tokyo",
-  KIX: "Osaka", CTS: "Sapporo", VIE: "Vienna", PRG: "Prague",
-  FCO: "Rome", NAP: "Naples", LHR: "London", LTN: "London",
-  CDG: "Paris", JFK: "New York", DXB: "Dubai", AUH: "Abu Dhabi",
-  BKK: "Bangkok", MNL: "Manila", ICN: "Seoul"
-};
-
+// Demo / Fallback Flight Data
 function getDemoFlights(from, to, travelDate) {
   return [
     {
@@ -69,6 +75,7 @@ function getDemoFlights(from, to, travelDate) {
         { from: from, to: "AUH", flightNo: "W6 1204", layover: "3h 20m in Abu Dhabi (AUH) • Self-transfer" },
         { from: "AUH", to: to, flightNo: "EY 878", layover: null }
       ],
+      booking_token: "",
       bookingUrl: `https://wizzair.com/#/booking/select-flight/${from}/AUH/${travelDate}/null/1/0/0/null`
     },
     {
@@ -87,6 +94,7 @@ function getDemoFlights(from, to, travelDate) {
         { from: from, to: "WAW", flightNo: "LO 152", layover: "2h 55m in Warsaw (WAW) • Protected connection" },
         { from: "WAW", to: to, flightNo: "LO 79", layover: null }
       ],
+      booking_token: "",
       bookingUrl: `https://www.lot.com/il/en`
     },
     {
@@ -105,6 +113,7 @@ function getDemoFlights(from, to, travelDate) {
         { from: from, to: "ADD", flightNo: "ET 405", layover: "2h 15m in Addis Ababa (ADD) • Bags checked through" },
         { from: "ADD", to: to, flightNo: "ET 672", layover: null }
       ],
+      booking_token: "",
       bookingUrl: `https://www.ethiopianairlines.com/`
     },
     {
@@ -123,6 +132,7 @@ function getDemoFlights(from, to, travelDate) {
         { from: from, to: "HKG", flightNo: "CX 676", layover: "1h 50m in Hong Kong (HKG) • Protected connection" },
         { from: "HKG", to: to, flightNo: "CX 504", layover: null }
       ],
+      booking_token: "",
       bookingUrl: `https://www.cathaypacific.com/`
     },
     {
@@ -141,6 +151,7 @@ function getDemoFlights(from, to, travelDate) {
         { from: from, to: "DXB", flightNo: "EK 932", layover: "2h 10m in Dubai (DXB) • Protected connection" },
         { from: "DXB", to: to, flightNo: "EK 318", layover: null }
       ],
+      booking_token: "",
       bookingUrl: `https://www.emirates.com/`
     },
     {
@@ -158,6 +169,7 @@ function getDemoFlights(from, to, travelDate) {
       legs: [
         { from: from, to: to, flightNo: "LY 91", layover: null }
       ],
+      booking_token: "",
       bookingUrl: `https://www.elal.com/`
     }
   ];
@@ -166,56 +178,117 @@ function getDemoFlights(from, to, travelDate) {
 // ==========================================
 // FLIGHTS PAGE LOGIC
 // ==========================================
+window._currentFlights = [];
+
+async function fetchExactBooking(flightIndex, btnEl) {
+  const flight = window._currentFlights[flightIndex];
+  if (!flight) return;
+
+  if (!USE_LIVE_API || (!flight.booking_token && (!flight.legs || flight.legs.length === 0))) {
+    window.open(flight.bookingUrl, "_blank", "noopener");
+    return;
+  }
+
+  const originalText = btnEl.innerText;
+  btnEl.innerText = "Loading exact flight...";
+  btnEl.disabled = true;
+
+  try {
+    const query = new URLSearchParams({
+      from: origin,
+      to: dest,
+      date: date,
+      booking_token: flight.booking_token || "",
+      legs: JSON.stringify(flight.legs || [])
+    });
+
+    const res = await fetch(`${API_BASE}/api/flight-booking?${query.toString()}`);
+    const data = await res.json();
+
+    if (data.options && data.options.length > 0) {
+      const bestOffer = data.options[0];
+      if (bestOffer.price) {
+        const priceEl = document.getElementById(`price-${flightIndex}`);
+        if (priceEl) priceEl.innerText = `$${bestOffer.price}`;
+      }
+      window.open(bestOffer.url, "_blank", "noopener");
+    } else if (data.fallback_url) {
+      window.open(data.fallback_url, "_blank", "noopener");
+    } else if (flight.bookingUrl) {
+      window.open(flight.bookingUrl, "_blank", "noopener");
+    }
+  } catch (err) {
+    if (flight.bookingUrl) window.open(flight.bookingUrl, "_blank", "noopener");
+  } finally {
+    btnEl.innerText = originalText;
+    btnEl.disabled = false;
+  }
+}
+
 if (document.getElementById('flightResults')) {
   document.getElementById('routeTitle').innerText = `${origin} → ${dest} (${date})`;
   const bagToggle = document.getElementById('baggageToggle');
   const sortFilter = document.getElementById('sortFilter');
   const airlineContainer = document.getElementById('airlineCheckboxes');
-  bagToggle.checked = initialBag;
+  if (bagToggle) bagToggle.checked = initialBag;
 
   let rawFlights = [];
 
   async function initFlights() {
     if (USE_LIVE_API) {
-      document.getElementById('flightResults').innerHTML = `<div class="result-card">Fetching live airline fares...</div>`;
-      const res = await fetch(`${API_BASE}/api/flights?from=${origin}&to=${dest}&date=${date}`);
-      rawFlights = await res.json();
+      document.getElementById('flightResults').innerHTML = `<div class="result-card">Fetching live airline fares & direct checkout links...</div>`;
+      try {
+        const res = await fetch(`${API_BASE}/api/flights?from=${origin}&to=${dest}&date=${date}`);
+        const data = await res.json();
+        rawFlights = Array.isArray(data) ? data : [];
+      } catch (e) {
+        rawFlights = getDemoFlights(origin, dest, date);
+      }
     } else {
       rawFlights = getDemoFlights(origin, dest, date);
     }
 
     const uniqueAirlines = [...new Set(rawFlights.map(f => f.carrierGroup))];
-    airlineContainer.innerHTML = uniqueAirlines.map(airline => `
-      <label class="check-row">
-        <input type="checkbox" class="airline-cb" value="${airline}" checked>
-        ${airline}
-      </label>
-    `).join('');
+    if (airlineContainer) {
+      airlineContainer.innerHTML = uniqueAirlines.map(airline => `
+        <label class="check-row">
+          <input type="checkbox" class="airline-cb" value="${airline}" checked>
+          ${airline}
+        </label>
+      `).join('');
+    }
 
     renderFlights();
   }
 
   function renderFlights() {
-    const includeBag = bagToggle.checked;
-    const cabinChoice = document.querySelector('input[name="cabinFilter"]:checked').value;
-    const layoverChoice = document.querySelector('input[name="layoverFilter"]:checked').value;
-    const sortBy = sortFilter.value;
-    const checkedAirlines = [...document.querySelectorAll('.airline-cb:checked')].map(cb => cb.value);
+    const includeBag = bagToggle ? bagToggle.checked : false;
+    const cabinEl = document.querySelector('input[name="cabinFilter"]:checked');
+    const layoverEl = document.querySelector('input[name="layoverFilter"]:checked');
+    const cabinChoice = cabinEl ? cabinEl.value : 'all';
+    const layoverChoice = layoverEl ? layoverEl.value : 'all';
+    const sortBy = sortFilter ? sortFilter.value : 'price';
+    const allAirlineCbs = document.querySelectorAll('.airline-cb');
+    const checkedAirlines = allAirlineCbs.length > 0
+      ? [...document.querySelectorAll('.airline-cb:checked')].map(cb => cb.value)
+      : null;
 
     let flights = rawFlights.map(f => ({
       ...f,
-      totalPrice: includeBag ? f.basePrice + f.baggageFee : f.basePrice,
-      stopsCount: f.legs.length - 1
+      totalPrice: includeBag ? f.basePrice + (f.baggageFee || 0) : f.basePrice,
+      stopsCount: (f.legs ? f.legs.length : 1) - 1
     }));
 
     if (layoverChoice === 'no') flights = flights.filter(f => f.stopsCount === 0);
     if (layoverChoice === 'yes') flights = flights.filter(f => f.stopsCount > 0);
     if (cabinChoice !== 'all') flights = flights.filter(f => f.cabinBag === cabinChoice);
-    flights = flights.filter(f => checkedAirlines.includes(f.carrierGroup));
+    if (checkedAirlines) flights = flights.filter(f => checkedAirlines.includes(f.carrierGroup));
 
     flights.sort((a, b) => sortBy === 'price' ? a.totalPrice - b.totalPrice : a.durationMins - b.durationMins);
+    window._currentFlights = flights;
 
-    document.getElementById('resultCount').innerText = `(${flights.length} options)`;
+    const countEl = document.getElementById('resultCount');
+    if (countEl) countEl.innerText = `(${flights.length} options)`;
     const container = document.getElementById('flightResults');
 
     if (flights.length === 0) {
@@ -223,8 +296,8 @@ if (document.getElementById('flightResults')) {
       return;
     }
 
-    container.innerHTML = flights.map(f => {
-      const connectionHtml = f.legs.map(leg => `
+    container.innerHTML = flights.map((f, idx) => {
+      const connectionHtml = (f.legs || []).map(leg => `
         <div>✈️ <strong>${leg.from} → ${leg.to}</strong> (${leg.flightNo})
         ${leg.layover ? `<br><span style="color:#d93025;">⏱ Layover: ${leg.layover}</span>` : ''}</div>
       `).join('');
@@ -246,30 +319,33 @@ if (document.getElementById('flightResults')) {
         <div class="result-card">
           <div class="route-info">
             <span class="airline-tag">${f.airline} • ${modeTag}</span>
-            <div class="times">${f.departTime} — ${f.arriveTime} (${Math.floor(f.durationMins/60)}h ${f.durationMins%60}m)</div>
+            <div class="times">${f.departTime} — ${f.arriveTime} (${Math.floor(f.durationMins / 60)}h ${f.durationMins % 60}m)</div>
             <div class="badges-row">${layoverBadge} ${cabinBadge}</div>
-            <div style="font-size:0.82rem; color:var(--muted); margin-top:0.4rem;">${f.cabinNote}</div>
+            <div style="font-size:0.82rem; color:var(--muted); margin-top:0.4rem;">${f.cabinNote || ''}</div>
             <div class="connections">${connectionHtml}</div>
           </div>
           <div class="price-box">
-            <div class="price">$${f.totalPrice}</div>
+            <div class="price" id="price-${idx}">$${f.totalPrice}</div>
             <div class="price-sub">${bagStatus}</div>
-            <a href="${f.bookingUrl}" target="_blank" rel="noopener" class="deal-btn">Book on ${f.provider} ↗</a>
+            <button type="button" onclick="fetchExactBooking(${idx}, this)" class="deal-btn" style="border:none; cursor:pointer;">
+              Book Specific Flight ↗
+            </button>
           </div>
         </div>
       `;
     }).join('');
   }
 
-  // Filters only apply when "Apply Filters" is clicked inside the drawer
   setupDrawer(renderFlights, () => {
-    bagToggle.checked = false;
-    document.querySelector('input[name="cabinFilter"][value="all"]').checked = true;
-    document.querySelector('input[name="layoverFilter"][value="all"]').checked = true;
-    document.querySelectorAll('.airline-cb').forEach(cb => cb.checked = true);
+    if (bagToggle) bagToggle.checked = false;
+    const cabinAll = document.querySelector('input[name="cabinFilter"][value="all"]');
+    const layoverAll = document.querySelector('input[name="layoverFilter"][value="all"]');
+    if (cabinAll) cabinAll.checked = true;
+    if (layoverAll) layoverAll.checked = true;
+    document.querySelectorAll('.airline-cb').forEach(cb => { cb.checked = true; });
   });
 
-  sortFilter.addEventListener('change', renderFlights);
+  if (sortFilter) sortFilter.addEventListener('change', renderFlights);
   initFlights();
 }
 
@@ -277,7 +353,7 @@ if (document.getElementById('flightResults')) {
 // HOTELS PAGE LOGIC
 // ==========================================
 if (document.getElementById('hotelResults')) {
-  const resolvedCity = CITY_MAP[dest.toUpperCase()] || dest;
+  const resolvedCity = CITY_MAP[dest] || dest;
   const defaultOut = new Date(date);
   defaultOut.setDate(defaultOut.getDate() + 3);
   const outDateStr = params.get('checkout') || defaultOut.toISOString().split('T')[0];
@@ -287,9 +363,9 @@ if (document.getElementById('hotelResults')) {
   const checkoutInput = document.getElementById('checkoutDate');
   const guestSelect = document.getElementById('guestCount');
 
-  cityInput.value = resolvedCity;
-  checkinInput.value = date;
-  checkoutInput.value = outDateStr;
+  if (cityInput) cityInput.value = resolvedCity;
+  if (checkinInput) checkinInput.value = date;
+  if (checkoutInput) checkoutInput.value = outDateStr;
 
   function getNightsCount(d1, d2) {
     const diff = (new Date(d2) - new Date(d1)) / (1000 * 60 * 60 * 24);
@@ -349,52 +425,75 @@ if (document.getElementById('hotelResults')) {
   let rawHotels = [];
 
   async function loadHotels() {
-    const city = cityInput.value.trim() || resolvedCity;
-    const checkin = checkinInput.value;
-    const checkout = checkoutInput.value;
-    const guests = guestSelect.value;
+    const city = (cityInput ? cityInput.value.trim() : '') || resolvedCity;
+    const checkin = checkinInput ? checkinInput.value : date;
+    const checkout = checkoutInput ? checkoutInput.value : outDateStr;
+    const guests = guestSelect ? guestSelect.value : '2';
     const nights = getNightsCount(checkin, checkout);
 
-    document.getElementById('hotelHeader').innerText = `Hotels in ${city} (${nights} night${nights > 1 ? 's' : ''})`;
+    const headerEl = document.getElementById('hotelHeader');
+    if (headerEl) {
+      headerEl.innerText = `Hotels in ${city} (${nights} night${nights > 1 ? 's' : ''})`;
+    }
 
     if (USE_LIVE_API) {
-      document.getElementById('hotelResults').innerHTML = `<div class="result-card">Searching live hotel rates...</div>`;
-      const res = await fetch(`${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`);
-      rawHotels = await res.json();
+      document.getElementById('hotelResults').innerHTML = `<div class="result-card">Searching live hotel rates across Booking.com, Trip.com & Agoda...</div>`;
+      try {
+        const res = await fetch(`${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`);
+        const data = await res.json();
+        rawHotels = Array.isArray(data) ? data : [];
+      } catch (e) {
+        rawHotels = getDemoHotels(city, checkin, checkout, guests);
+      }
     } else {
       rawHotels = getDemoHotels(city, checkin, checkout, guests);
     }
 
     const providers = [...new Set(rawHotels.map(h => h.provider))];
-    document.getElementById('hotelProviderCheckboxes').innerHTML = providers.map(p => `
-      <label class="check-row">
-        <input type="checkbox" class="hotel-prov-cb" value="${p}" checked>
-        ${p}
-      </label>
-    `).join('');
+    const provContainer = document.getElementById('hotelProviderCheckboxes');
+    if (provContainer) {
+      provContainer.innerHTML = providers.map(p => `
+        <label class="check-row">
+          <input type="checkbox" class="hotel-prov-cb" value="${p}" checked>
+          ${p}
+        </label>
+      `).join('');
+    }
 
     renderHotels();
   }
 
   function renderHotels() {
-    const nights = getNightsCount(checkinInput.value, checkoutInput.value);
-    const onlyCancel = document.getElementById('freeCancelToggle').checked;
-    const onlyBreakfast = document.getElementById('breakfastToggle').checked;
-    const minRating = parseFloat(document.querySelector('input[name="ratingFilter"]:checked').value);
-    const sortBy = document.getElementById('hotelSortFilter').value;
-    const checkedProviders = [...document.querySelectorAll('.hotel-prov-cb:checked')].map(cb => cb.value);
+    const nights = getNightsCount(
+      checkinInput ? checkinInput.value : date,
+      checkoutInput ? checkoutInput.value : outDateStr
+    );
+    const cancelEl = document.getElementById('freeCancelToggle');
+    const breakfastEl = document.getElementById('breakfastToggle');
+    const ratingEl = document.querySelector('input[name="ratingFilter"]:checked');
+    const sortEl = document.getElementById('hotelSortFilter');
+
+    const onlyCancel = cancelEl ? cancelEl.checked : false;
+    const onlyBreakfast = breakfastEl ? breakfastEl.checked : false;
+    const minRating = ratingEl ? parseFloat(ratingEl.value) : 0;
+    const sortBy = sortEl ? sortEl.value : 'price';
+    const allProvCbs = document.querySelectorAll('.hotel-prov-cb');
+    const checkedProviders = allProvCbs.length > 0
+      ? [...document.querySelectorAll('.hotel-prov-cb:checked')].map(cb => cb.value)
+      : null;
 
     let list = rawHotels.filter(h => {
       if (onlyCancel && !h.freeCancel) return false;
       if (onlyBreakfast && !h.breakfast) return false;
       if (h.rating < minRating) return false;
-      if (!checkedProviders.includes(h.provider)) return false;
+      if (checkedProviders && !checkedProviders.includes(h.provider)) return false;
       return true;
     });
 
     list.sort((a, b) => sortBy === 'price' ? a.pricePerNight - b.pricePerNight : b.rating - a.rating);
 
-    document.getElementById('hotelCount').innerText = `(${list.length} properties)`;
+    const countEl = document.getElementById('hotelCount');
+    if (countEl) countEl.innerText = `(${list.length} properties)`;
     const container = document.getElementById('hotelResults');
 
     if (list.length === 0) {
@@ -427,60 +526,24 @@ if (document.getElementById('hotelResults')) {
   }
 
   setupDrawer(renderHotels, () => {
-    document.getElementById('freeCancelToggle').checked = false;
-    document.getElementById('breakfastToggle').checked = false;
-    document.querySelector('input[name="ratingFilter"][value="0"]').checked = true;
-    document.querySelectorAll('.hotel-prov-cb').forEach(cb => cb.checked = true);
+    const cancelEl = document.getElementById('freeCancelToggle');
+    const breakfastEl = document.getElementById('breakfastToggle');
+    const ratingAny = document.querySelector('input[name="ratingFilter"][value="0"]');
+    if (cancelEl) cancelEl.checked = false;
+    if (breakfastEl) breakfastEl.checked = false;
+    if (ratingAny) ratingAny.checked = true;
+    document.querySelectorAll('.hotel-prov-cb').forEach(cb => { cb.checked = true; });
   });
 
-  document.getElementById('hotelQuickForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    loadHotels();
-  });
-  document.getElementById('hotelSortFilter').addEventListener('change', renderHotels);
-  loadHotels();
-}
-
-async function fetchExactBooking(flightIndex, btnEl) {
-  const flight = window._currentFlights[flightIndex];
-  if (!flight) return;
-
-  // If live API isn't enabled, open the demo URL directly
-  if (!USE_LIVE_API || !flight.booking_token) {
-    window.open(flight.bookingUrl, "_blank", "noopener");
-    return;
-  }
-
-  const originalText = btnEl.innerText;
-  btnEl.innerText = "Loading exact flight...";
-  btnEl.disabled = true;
-
-  try {
-    const query = new URLSearchParams({
-      from: origin,
-      to: dest,
-      date: date,
-      booking_token: flight.booking_token
+  const quickForm = document.getElementById('hotelQuickForm');
+  if (quickForm) {
+    quickForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      loadHotels();
     });
-    const res = await fetch(`${API_BASE}/api/flight-booking?${query.toString()}`);
-    const data = await res.json();
-
-    if (data.options && data.options.length > 0) {
-      const bestOffer = data.options[0];
-      if (bestOffer.price) {
-        const priceEl = document.getElementById(`price-${flightIndex}`);
-        if (priceEl) priceEl.innerText = `$${bestOffer.price}`;
-      }
-      window.open(bestOffer.url, "_blank", "noopener");
-    } else if (data.fallback_url) {
-      window.open(data.fallback_url, "_blank", "noopener");
-    } else {
-      window.open(flight.bookingUrl, "_blank", "noopener");
-    }
-  } catch (err) {
-    window.open(flight.bookingUrl, "_blank", "noopener");
-  } finally {
-    btnEl.innerText = originalText;
-    btnEl.disabled = false;
   }
+  const hotelSortEl = document.getElementById('hotelSortFilter');
+  if (hotelSortEl) hotelSortEl.addEventListener('change', renderHotels);
+
+  loadHotels();
 }
