@@ -61,6 +61,7 @@ def live_flights():
             "cabinBag": "backpack" if "Wizz" in main_airline or "Ryanair" in main_airline else "trolley",
             "cabinNote": "Verify exact fare tier on airline checkout",
             "legs": legs,
+            "booking_token": opt.get("booking_token", ""),
             "bookingUrl": direct_url
         })
 
