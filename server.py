@@ -224,3 +224,101 @@ def live_hotels():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
+
+@app.route("/api/hotels")
+def live_hotels():
+    city = request.args.get("city", "Tokyo").strip()
+    checkin = request.args.get("checkin", "2026-12-20").strip()
+    checkout = request.args.get("checkout", "2026-12-23").strip()
+    adults = request.args.get("adults", "2").strip()
+
+    params = {
+        "engine": "google_hotels",
+        "q": f"Hotels in {city}",
+        "check_in_date": checkin,
+        "check_out_date": checkout,
+        "adults": adults,
+        "currency": "USD",
+        "hl": "en",
+        "api_key": SERPAPI_KEY,
+    }
+
+    resp = requests.get("https://serpapi.com/search.json", params=params, timeout=30)
+    data = resp.json()
+
+    if "error" in data:
+        return jsonify({"error": data["error"]}), 400
+
+    properties = data.get("properties", [])
+    formatted = []
+
+    for p in properties[:15]:
+        rate_info = p.get("rate_per_night", {})
+        price_val = rate_info.get("extracted_lowest")
+        if not price_val:
+            continue
+
+        amenities_text = " ".join(str(a) for a in p.get("amenities", [])).lower()
+        raw_rating = p.get("overall_rating")
+        rating_val = round(float(raw_rating) * 2, 1) if raw_rating is not None else 8.0
+
+        formatted.append({
+            "name": p.get("name", "Hotel"),
+            "neighborhood": p.get("description") or city,
+            "rating": rating_val,
+            "ratingText": f"{rating_val} Guest Score",
+            "pricePerNight": price_val,
+            "freeCancel": "free cancellation" in amenities_text,
+            "breakfast": "breakfast" in amenities_text,
+            "provider": "Direct Partner",
+            "property_token": p.get("property_token", ""),
+            "url": p.get("link") or f"https://www.booking.com/searchresults.html?ss={city}",
+        })
+
+    return jsonify(formatted)
+
+
+@app.route("/api/hotel-offers")
+def hotel_offers():
+    prop_token = request.args.get("property_token", "").strip()
+    checkin = request.args.get("checkin", "2026-12-20").strip()
+    checkout = request.args.get("checkout", "2026-12-23").strip()
+    adults = request.args.get("adults", "2").strip()
+
+    if not prop_token:
+        return jsonify({"error": "Missing property_token"}), 400
+
+    params = {
+        "engine": "google_hotels",
+        "property_token": prop_token,
+        "check_in_date": checkin,
+        "check_out_date": checkout,
+        "adults": adults,
+        "currency": "USD",
+        "hl": "en",
+        "api_key": SERPAPI_KEY,
+    }
+
+    resp = requests.get("https://serpapi.com/search.json", params=params, timeout=30)
+    data = resp.json()
+
+    if "error" in data:
+        return jsonify({"error": data["error"]}), 400
+
+    offers = []
+    for bucket_key in ("prices", "featured_prices"):
+        for item in data.get(bucket_key, []):
+            link = item.get("link") or item.get("url")
+            rate = item.get("rate_per_night", {}) if isinstance(item.get("rate_per_night"), dict) else {}
+            price = item.get("extracted_price") or rate.get("extracted_lowest")
+            if link:
+                offers.append({
+                    "source": item.get("source", "Booking Provider"),
+                    "price": price,
+                    "url": link,
+                })
+
+    return jsonify({
+        "offers": offers,
+        "property_link": data.get("link", ""),
+    })
