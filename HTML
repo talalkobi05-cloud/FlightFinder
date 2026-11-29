@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkyBound | Flight & Hotel Metasearch</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <strong>SkyBound Aggregator</strong>
+    <div>
+      <a href="index.html" class="active">Search</a>
+      <a href="flights.html">Flights</a>
+      <a href="hotels.html">Hotels</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <h1>Find the Lowest Flight & Hotel Deals</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">Compare carriers, toggle checked luggage fees, inspect layovers, and book directly on provider sites.</p>
+
+    <div class="search-panel">
+      <form id="hubSearchForm" class="form-grid">
+        <div>
+          <label>Search Type</label>
+          <select id="searchType">
+            <option value="flights">Flights</option>
+            <option value="hotels">Hotels</option>
+          </select>
+        </div>
+        <div>
+          <label>Origin (IATA)</label>
+          <input type="text" id="origin" value="TLV" placeholder="e.g. TLV, LHR" required>
+        </div>
+        <div>
+          <label>Destination (IATA or City)</label>
+          <input type="text" id="destination" value="TYO" placeholder="e.g. TYO, VIE" required>
+        </div>
+        <div>
+          <label>Departure / Check-in</label>
+          <input type="date" id="departDate" required>
+        </div>
+        <div>
+          <label>Checked Luggage</label>
+          <select id="baggage">
+            <option value="no">Carry-on Only (Cheapest)</option>
+            <option value="yes">With Checked Bag (+23kg)</option>
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="btn-primary">Find Best Prices</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Set default date to 30 days from today
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    document.getElementById('departDate').value = d.toISOString().split('T')[0];
+
+    document.getElementById('hubSearchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = document.getElementById('searchType').value;
+      const params = new URLSearchParams({
+        from: document.getElementById('origin').value.toUpperCase(),
+        to: document.getElementById('destination').value.toUpperCase(),
+        date: document.getElementById('departDate').value,
+        bag: document.getElementById('baggage').value
+      });
+      window.location.href = `${type}.html?${params.toString()}`;
+    });
+  </script>
+</body>
+</html>
