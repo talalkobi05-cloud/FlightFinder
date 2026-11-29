@@ -1,8 +1,14 @@
-// Automatically switches off live backend calls when hosted on GitHub Pages
-// unless you replace API_BASE with a live deployed HTTPS backend URL.
 const IS_GITHUB_PAGES = window.location.hostname.endsWith("github.io");
-const USE_LIVE_API = !IS_GITHUB_PAGES;
-const API_BASE = IS_GITHUB_PAGES ? "" : "http://127.0.0.1:5000";
+const USE_LIVE_API = true;
+const GITHUB_PAGES_API_BASE = "https://YOUR-DEPLOYED-BACKEND-URL.com";
+const LOCAL_API_BASE = "http://127.0.0.1:5000";
+const API_BASE = IS_GITHUB_PAGES ? GITHUB_PAGES_API_BASE : LOCAL_API_BASE;
+
+const hasValidApiBase = () => {
+  if (!API_BASE) return false;
+  if (IS_GITHUB_PAGES && API_BASE.includes("YOUR-DEPLOYED-BACKEND-URL.com")) return false;
+  return true;
+};
 
 const params = new URLSearchParams(window.location.search);
 const origin = (params.get('from') || 'TLV').toUpperCase();
@@ -67,7 +73,7 @@ async function fetchExactBooking(flightIndex, btnEl) {
   const flight = window._currentFlights[flightIndex];
   if (!flight) return;
 
-  if (!USE_LIVE_API || !API_BASE) {
+  if (!USE_LIVE_API || !hasValidApiBase()) {
     if (flight.bookingUrl) window.open(flight.bookingUrl, "_blank", "noopener");
     return;
   }
@@ -121,8 +127,8 @@ if (document.getElementById('flightResults')) {
   async function initFlights() {
     const container = document.getElementById('flightResults');
 
-    if (!USE_LIVE_API || !API_BASE) {
-      container.innerHTML = `<div class="result-card">Live flight search requires a running backend server (unavailable on static GitHub Pages without a deployed API_BASE).</div>`;
+    if (!USE_LIVE_API || !hasValidApiBase()) {
+      container.innerHTML = `<div class="result-card">Live flight search requires a deployed backend URL in GITHUB_PAGES_API_BASE on GitHub Pages, or server.py running locally at ${LOCAL_API_BASE}.</div>`;
       return;
     }
 
@@ -249,7 +255,7 @@ async function fetchExactHotel(hotelIndex, btnEl) {
   const hotel = window._currentHotels[hotelIndex];
   if (!hotel) return;
 
-  if (!USE_LIVE_API || !API_BASE || !hotel.property_token) {
+  if (!USE_LIVE_API || !hasValidApiBase() || !hotel.property_token) {
     if (hotel.url) window.open(hotel.url, "_blank", "noopener");
     return;
   }
@@ -327,9 +333,9 @@ if (document.getElementById('hotelResults')) {
 
     const container = document.getElementById('hotelResults');
 
-    if (!USE_LIVE_API || !API_BASE) {
+    if (!USE_LIVE_API || !hasValidApiBase()) {
       rawHotels = [];
-      container.innerHTML = `<div class="result-card">Live hotel search requires a running backend server (unavailable on static GitHub Pages without a deployed API_BASE).</div>`;
+      container.innerHTML = `<div class="result-card">Live hotel search requires a deployed backend URL in GITHUB_PAGES_API_BASE on GitHub Pages, or server.py running locally at ${LOCAL_API_BASE}.</div>`;
       return;
     }
 
@@ -348,7 +354,7 @@ if (document.getElementById('hotelResults')) {
       rawHotels = data;
     } catch (err) {
       rawHotels = [];
-      container.innerHTML = `<div class="result-card">Could not reach backend at ${API_BASE} (${err.message}). Check that server.py is running.</div>`;
+      container.innerHTML = `<div class="result-card">Could not reach backend at ${API_BASE} (${err.message}). Check that the backend is running and CORS is enabled.</div>`;
       return;
     }
 
