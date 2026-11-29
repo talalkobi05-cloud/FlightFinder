@@ -108,3 +108,49 @@ def live_hotels():
 
 if __name__ == "__main__":
     app.run(port=5000, debug=True)
+
+
+@app.route("/api/flight-booking")
+def flight_booking():
+    origin = request.args.get("from", "TLV")
+    dest = request.args.get("to", "TYO")
+    date = request.args.get("date")
+    token = request.args.get("booking_token", "")
+
+    if not token:
+        return jsonify({"error": "Missing booking_token"}), 400
+
+    params = {
+        "engine": "google_flights",
+        "departure_id": origin,
+        "arrival_id": dest,
+        "outbound_date": date,
+        "type": "2",
+        "currency": "USD",
+        "booking_token": token,
+        "api_key": SERPAPI_KEY
+    }
+    data = requests.get("https://serpapi.com/search.json", params=params).json()
+    options = data.get("booking_options", [])
+
+    parsed_options = []
+    for item in options:
+        block = item.get("together") or item.get("separate_tickets") or {}
+        req_info = block.get("booking_request", {})
+        url = req_info.get("url")
+        if url:
+            parsed_options.append({
+                "book_with": block.get("book_with", "Airline / Partner"),
+                "price": block.get("price"),
+                "baggage_prices": block.get("baggage_prices", []),
+                "url": url
+            })
+
+    return jsonify({
+        "options": parsed_options,
+        "fallback_url": data.get("search_metadata", {}).get("google_flights_url", "")
+    })
+
+
+if __name__ == "__main__":
+    app.run(port=5000, debug=True)
