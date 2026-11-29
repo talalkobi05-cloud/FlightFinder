@@ -17,29 +17,74 @@
   </nav>
 
   <div class="container">
-    <div class="filters-bar">
-      <div class="toggle-group">
-        <input type="checkbox" id="baggageToggle" style="width:auto;">
-        <label for="baggageToggle" style="margin:0;">Include 23kg Checked Luggage</label>
-      </div>
-      <div>
-        <label style="display:inline; margin-right:6px;">Stops:</label>
-        <select id="stopsFilter" style="width:auto;">
-          <option value="all">Any Stops</option>
-          <option value="0">Direct Only</option>
-          <option value="1">Up to 1 Connection</option>
-        </select>
-      </div>
-      <div>
-        <label style="display:inline; margin-right:6px;">Sort:</label>
-        <select id="sortFilter" style="width:auto;">
-          <option value="price">Cheapest First</option>
-          <option value="duration">Fastest First</option>
-        </select>
-      </div>
-    </div>
+    <div class="results-layout">
+      <!-- Left Filters Sidebar -->
+      <aside class="sidebar">
+        <div class="filter-section">
+          <div class="filter-title">Checked Luggage</div>
+          <label class="check-row">
+            <input type="checkbox" id="baggageToggle">
+            Include 23kg Checked Bag
+          </label>
+        </div>
 
-    <div id="flightResults"></div>
+        <div class="filter-section">
+          <div class="filter-title">Cabin Bag Allowance</div>
+          <label class="check-row">
+            <input type="radio" name="cabinFilter" value="all" checked>
+            Any (Backpack or Trolley)
+          </label>
+          <label class="check-row">
+            <input type="radio" name="cabinFilter" value="trolley">
+            Carry-on Trolley Included
+          </label>
+          <label class="check-row">
+            <input type="radio" name="cabinFilter" value="backpack">
+            Personal Backpack Only
+          </label>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-title">Layovers</div>
+          <label class="check-row">
+            <input type="radio" name="layoverFilter" value="all" checked>
+            All Flights
+          </label>
+          <label class="check-row">
+            <input type="radio" name="layoverFilter" value="no">
+            No Layovers (Direct Only)
+          </label>
+          <label class="check-row">
+            <input type="radio" name="layoverFilter" value="yes">
+            Yes Layovers (1+ Stops)
+          </label>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-title">Airlines</div>
+          <div id="airlineCheckboxes"></div>
+        </div>
+      </aside>
+
+      <!-- Main Results Feed -->
+      <main>
+        <div class="top-bar">
+          <div>
+            <strong id="routeTitle">Flights</strong>
+            <span id="resultCount" style="color:var(--muted); font-size:0.9rem; margin-left:8px;"></span>
+          </div>
+          <div>
+            <label style="display:inline; margin-right:6px;">Sort by:</label>
+            <select id="sortFilter" style="width:auto; padding:0.4rem;">
+              <option value="price">Cheapest First</option>
+              <option value="duration">Fastest First</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="flightResults"></div>
+      </main>
+    </div>
   </div>
 
   <script src="app.js"></script>
