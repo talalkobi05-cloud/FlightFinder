@@ -16,7 +16,6 @@ const CITY_MAP = {
   BKK: "Bangkok", MNL: "Manila", ICN: "Seoul"
 };
 
-// Shared slide-out drawer helper (changes apply only when Apply Filters or Reset is clicked)
 function setupDrawer(onApply, onReset) {
   const drawer = document.getElementById('filterDrawer');
   const backdrop = document.getElementById('drawerBackdrop');
@@ -56,7 +55,6 @@ function setupDrawer(onApply, onReset) {
   }
 }
 
-// Demo / Fallback Flight Data
 function getDemoFlights(from, to, travelDate) {
   return [
     {
@@ -211,7 +209,7 @@ async function fetchExactBooking(flightIndex, btnEl) {
         const priceEl = document.getElementById(`price-${flightIndex}`);
         if (priceEl) priceEl.innerText = `$${bestOffer.price}`;
       }
-      window.open(bestOffer.url, "_blank", "noopener");
+      if (bestOffer.url) window.open(bestOffer.url, "_blank", "noopener");
     } else if (data.fallback_url) {
       window.open(data.fallback_url, "_blank", "noopener");
     } else if (flight.bookingUrl) {
@@ -226,7 +224,8 @@ async function fetchExactBooking(flightIndex, btnEl) {
 }
 
 if (document.getElementById('flightResults')) {
-  document.getElementById('routeTitle').innerText = `${origin} → ${dest} (${date})`;
+  const routeTitleEl = document.getElementById('routeTitle');
+  if (routeTitleEl) routeTitleEl.innerText = `${origin} → ${dest} (${date})`;
   const bagToggle = document.getElementById('baggageToggle');
   const sortFilter = document.getElementById('sortFilter');
   const airlineContainer = document.getElementById('airlineCheckboxes');
@@ -235,20 +234,26 @@ if (document.getElementById('flightResults')) {
   let rawFlights = [];
 
   async function initFlights() {
+    const container = document.getElementById('flightResults');
     if (USE_LIVE_API) {
-      document.getElementById('flightResults').innerHTML = `<div class="result-card">Fetching live airline fares & direct checkout links...</div>`;
+      container.innerHTML = `<div class="result-card">Fetching live airline fares & direct checkout links...</div>`;
       try {
         const res = await fetch(`${API_BASE}/api/flights?from=${origin}&to=${dest}&date=${date}`);
         const data = await res.json();
-        rawFlights = Array.isArray(data) ? data : [];
+        if (!res.ok || !Array.isArray(data)) {
+          container.innerHTML = `<div class="result-card">Flight lookup error: ${data?.error || `HTTP ${res.status}`}</div>`;
+          return;
+        }
+        rawFlights = data;
       } catch (e) {
-        rawFlights = getDemoFlights(origin, dest, date);
+        container.innerHTML = `<div class="result-card">Could not reach backend at ${API_BASE} (${e.message}).</div>`;
+        return;
       }
     } else {
       rawFlights = getDemoFlights(origin, dest, date);
     }
 
-    const uniqueAirlines = [...new Set(rawFlights.map(f => f.carrierGroup))];
+    const uniqueAirlines = [...new Set(rawFlights.map(f => f.carrierGroup).filter(Boolean))];
     if (airlineContainer) {
       airlineContainer.innerHTML = uniqueAirlines.map(airline => `
         <label class="check-row">
@@ -386,7 +391,7 @@ async function fetchExactHotel(hotelIndex, btnEl) {
           priceEl.innerHTML = `$${best.price} <span style="font-size:0.85rem; font-weight:500; color:var(--muted);">/ night</span>`;
         }
       }
-      window.open(best.url, "_blank", "noopener");
+      if (best.url) window.open(best.url, "_blank", "noopener");
     } else if (data.property_link) {
       window.open(data.property_link, "_blank", "noopener");
     } else if (hotel.url) {
@@ -488,20 +493,32 @@ if (document.getElementById('hotelResults')) {
       headerEl.innerText = `Hotels in ${city} (${nights} night${nights > 1 ? 's' : ''})`;
     }
 
-    if (USE_LIVE_API) {
-      document.getElementById('hotelResults').innerHTML = `<div class="result-card">Searching live hotel rates...</div>`;
-      try {
-        const res = await fetch(`${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`);
-        const data = await res.json();
-        rawHotels = Array.isArray(data) ? data : [];
-      } catch (e) {
-        rawHotels = getDemoHotels(city, checkin, checkout, guests);
-      }
-    } else {
+    const container = document.getElementById('hotelResults');
+
+    if (!USE_LIVE_API) {
       rawHotels = getDemoHotels(city, checkin, checkout, guests);
+    } else {
+      container.innerHTML = `<div class="result-card">Querying live rates for ${city} (${checkin} → ${checkout})...</div>`;
+      try {
+        const res = await fetch(
+          `${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`
+        );
+        const data = await res.json();
+
+        if (!res.ok || !Array.isArray(data)) {
+          rawHotels = [];
+          container.innerHTML = `<div class="result-card">Live hotel lookup failed: ${data?.error || `HTTP ${res.status}`}</div>`;
+          return;
+        }
+        rawHotels = data;
+      } catch (err) {
+        rawHotels = [];
+        container.innerHTML = `<div class="result-card">Could not reach backend at ${API_BASE} (${err.message}). Check that server.py is running.</div>`;
+        return;
+      }
     }
 
-    const providers = [...new Set(rawHotels.map(h => h.provider))];
+    const providers = [...new Set(rawHotels.map(h => h.provider).filter(Boolean))];
     const provContainer = document.getElementById('hotelProviderCheckboxes');
     if (provContainer) {
       provContainer.innerHTML = providers.map(p => `
@@ -599,54 +616,6 @@ if (document.getElementById('hotelResults')) {
   }
   const hotelSortEl = document.getElementById('hotelSortFilter');
   if (hotelSortEl) hotelSortEl.addEventListener('change', renderHotels);
-async function loadHotels() {
-    const city = (cityInput ? cityInput.value.trim() : '') || resolvedCity;
-    const checkin = (checkinInput && checkinInput.value) ? checkinInput.value : date;
-    const checkout = (checkoutInput && checkoutInput.value) ? checkoutInput.value : outDateStr;
-    const guests = guestSelect ? guestSelect.value : '2';
-    const nights = getNightsCount(checkin, checkout);
 
-    const headerEl = document.getElementById('hotelHeader');
-    if (headerEl) {
-      headerEl.innerText = `Hotels in ${city} (${nights} night${nights > 1 ? 's' : ''})`;
-    }
-
-    const container = document.getElementById('hotelResults');
-
-    if (!USE_LIVE_API) {
-      rawHotels = getDemoHotels(city, checkin, checkout, guests);
-    } else {
-      container.innerHTML = `<div class="result-card">Querying live rates for ${city} (${checkin} → ${checkout})...</div>`;
-      try {
-        const res = await fetch(
-          `${API_BASE}/api/hotels?city=${encodeURIComponent(city)}&checkin=${checkin}&checkout=${checkout}&adults=${guests}`
-        );
-        const data = await res.json();
-
-        if (!res.ok || !Array.isArray(data)) {
-          rawHotels = [];
-          container.innerHTML = `<div class="result-card">Live hotel lookup failed: ${data?.error || `HTTP ${res.status}`}</div>`;
-          return;
-        }
-        rawHotels = data;
-      } catch (err) {
-        rawHotels = [];
-        container.innerHTML = `<div class="result-card">Could not reach backend at ${API_BASE} (${err.message}). Check that server.py is running.</div>`;
-        return;
-      }
-    }
-
-    const providers = [...new Set(rawHotels.map(h => h.provider).filter(Boolean))];
-    const provContainer = document.getElementById('hotelProviderCheckboxes');
-    if (provContainer) {
-      provContainer.innerHTML = providers.map(p => `
-        <label class="check-row">
-          <input type="checkbox" class="hotel-prov-cb" value="${p}" checked>
-          ${p}
-        </label>
-      `).join('');
-    }
-
-    renderHotels();
-  }
+  loadHotels();
 }
