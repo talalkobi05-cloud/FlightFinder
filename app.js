@@ -440,3 +440,47 @@ if (document.getElementById('hotelResults')) {
   document.getElementById('hotelSortFilter').addEventListener('change', renderHotels);
   loadHotels();
 }
+
+async function fetchExactBooking(flightIndex, btnEl) {
+  const flight = window._currentFlights[flightIndex];
+  if (!flight) return;
+
+  // If live API isn't enabled, open the demo URL directly
+  if (!USE_LIVE_API || !flight.booking_token) {
+    window.open(flight.bookingUrl, "_blank", "noopener");
+    return;
+  }
+
+  const originalText = btnEl.innerText;
+  btnEl.innerText = "Loading exact flight...";
+  btnEl.disabled = true;
+
+  try {
+    const query = new URLSearchParams({
+      from: origin,
+      to: dest,
+      date: date,
+      booking_token: flight.booking_token
+    });
+    const res = await fetch(`${API_BASE}/api/flight-booking?${query.toString()}`);
+    const data = await res.json();
+
+    if (data.options && data.options.length > 0) {
+      const bestOffer = data.options[0];
+      if (bestOffer.price) {
+        const priceEl = document.getElementById(`price-${flightIndex}`);
+        if (priceEl) priceEl.innerText = `$${bestOffer.price}`;
+      }
+      window.open(bestOffer.url, "_blank", "noopener");
+    } else if (data.fallback_url) {
+      window.open(data.fallback_url, "_blank", "noopener");
+    } else {
+      window.open(flight.bookingUrl, "_blank", "noopener");
+    }
+  } catch (err) {
+    window.open(flight.bookingUrl, "_blank", "noopener");
+  } finally {
+    btnEl.innerText = originalText;
+    btnEl.disabled = false;
+  }
+}
