@@ -7,6 +7,7 @@
   --muted: #525252;
   --border: #e0e0e0;
   --success: #198038;
+  --warn: #b28600;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
@@ -20,7 +21,7 @@ nav {
 nav a { color: #fff; text-decoration: none; margin-left: 1.5rem; font-weight: 500; }
 nav a.active { color: #78a9ff; border-bottom: 2px solid #78a9ff; padding-bottom: 4px; }
 
-.container { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+.container { max-width: 1150px; margin: 2rem auto; padding: 0 1rem; }
 
 /* Search Box */
 .search-panel {
@@ -28,13 +29,13 @@ nav a.active { color: #78a9ff; border-bottom: 2px solid #78a9ff; padding-bottom:
   box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 2rem;
 }
 .form-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 1rem; align-items: end;
 }
 label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--muted); }
 input, select {
   width: 100%; padding: 0.65rem; border: 1px solid var(--border);
-  border-radius: 6px; font-size: 0.95rem;
+  border-radius: 6px; font-size: 0.95rem; background: #fff;
 }
 button.btn-primary {
   background: var(--primary); color: #fff; border: none; padding: 0.7rem 1.2rem;
@@ -42,37 +43,63 @@ button.btn-primary {
 }
 button.btn-primary:hover { background: var(--primary-hover); }
 
-/* Baggage Toggle & Filters */
-.filters-bar {
-  display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center;
-  background: var(--card); padding: 1rem 1.5rem; border-radius: 8px;
-  margin-bottom: 1.5rem; border: 1px solid var(--border);
+/* Sidebar + Results Layout */
+.results-layout {
+  display: grid; grid-template-columns: 260px 1fr; gap: 1.5rem; align-items: start;
 }
-.toggle-group { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+@media (max-width: 820px) {
+  .results-layout { grid-template-columns: 1fr; }
+}
+
+.sidebar {
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1.25rem;
+}
+.filter-section { margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.filter-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.filter-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.6rem; color: var(--text); }
+.check-row {
+  display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem;
+  margin-bottom: 0.45rem; cursor: pointer; font-weight: 400; color: var(--text);
+}
+.check-row input { width: auto; cursor: pointer; }
+
+/* Top Sort Bar */
+.top-bar {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 1rem; background: var(--card); padding: 0.9rem 1.25rem;
+  border-radius: 8px; border: 1px solid var(--border); margin-bottom: 1rem;
+}
 
 /* Result Cards */
 .result-card {
   background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-  padding: 1.5rem; margin-bottom: 1rem; display: flex;
+  padding: 1.4rem; margin-bottom: 1rem; display: flex;
   justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
 }
-.route-info { flex: 2; min-width: 260px; }
+.route-info { flex: 2; min-width: 270px; }
 .airline-tag { font-size: 0.85rem; font-weight: 700; color: var(--primary); text-transform: uppercase; }
-.times { font-size: 1.25rem; font-weight: 700; margin: 0.3rem 0; }
+.times { font-size: 1.2rem; font-weight: 700; margin: 0.3rem 0; }
+
+.badges-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.badge {
+  display: inline-block; padding: 0.22rem 0.55rem; border-radius: 4px;
+  font-size: 0.75rem; font-weight: 600;
+}
+.badge-direct { background: #e8f5e9; color: var(--success); }
+.badge-layover { background: #eef4ff; color: var(--primary); }
+.badge-trolley { background: #e8f5e9; color: var(--success); }
+.badge-backpack { background: #fff8e1; color: #8a6400; }
 
 /* Connection Timeline */
 .connections {
-  margin-top: 0.6rem; padding: 0.6rem; background: #f8f9fa;
+  margin-top: 0.75rem; padding: 0.65rem; background: #f8f9fa;
   border-left: 3px solid var(--primary); font-size: 0.85rem; color: var(--muted);
 }
-.badge {
-  display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px;
-  font-size: 0.75rem; font-weight: 600; background: #e8f5e9; color: var(--success);
-}
 
-.price-box { text-align: right; min-width: 170px; }
-.price { font-size: 1.6rem; font-weight: 800; color: var(--text); }
-.price-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.6rem; }
+.price-box { text-align: right; min-width: 175px; }
+.price { font-size: 1.65rem; font-weight: 800; color: var(--text); }
+.price-sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.65rem; }
 .deal-btn {
   display: inline-block; background: var(--success); color: #fff;
   text-decoration: none; padding: 0.6rem 1.1rem; border-radius: 6px; font-weight: 600;
